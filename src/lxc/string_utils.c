@@ -405,8 +405,11 @@ char **lxc_string_split_quoted(char *string)
 			continue;
 		case STR_ESC:
 			/* Handle escaped quote or backslash by removing the backslash */
-			if (*p == '"' || *p == '\\')
+			if (*p == '"' || *p == '\\') {
 				memmove(p - 1, p, strlen(p) + 1);
+				/* look at the character that moved into place, as LXC 3.0 did */
+				p--;
+			}
 			state = STR;
 			continue;
 		}
