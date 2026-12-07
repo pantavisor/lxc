@@ -586,10 +586,45 @@ void test_is_in_comm(void)
 #endif /* FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION */
 }
 
+static void check_split_quoted(const char *in, const char *const *want)
+{
+	char *buf = strdup(in);
+	char **got;
+	size_t i;
+
+	lxc_test_assert_abort(buf);
+	got = lxc_string_split_quoted(buf);
+	lxc_test_assert_abort(got);
+	for (i = 0; want[i]; i++) {
+		if (!got[i] || strcmp(got[i], want[i]) != 0) {
+			lxc_error("split of '%s': word %zu is '%s', want '%s'\n",
+				  in, i, got[i] ? got[i] : "(none)", want[i]);
+			exit(EXIT_FAILURE);
+		}
+	}
+	lxc_test_assert_abort(!got[i]);
+	lxc_free_array((void **)got, free);
+	free(buf);
+}
+
+void test_lxc_string_split_quoted(void)
+{
+	check_split_quoted("/bin/sh -c \"id -u > /data/x && exec sleep 3600\"",
+			   (const char *[]){ "/bin/sh", "-c", "id -u > /data/x && exec sleep 3600", NULL });
+	check_split_quoted("echo foo\"bar baz\"qux",
+			   (const char *[]){ "echo", "foo", "bar baz", "qux", NULL });
+	check_split_quoted("echo \"a\\\"b\"", (const char *[]){ "echo", "a\"b", NULL });
+	check_split_quoted("echo \"a\\\"\\\"b\"", (const char *[]){ "echo", "a\"\"b", NULL });
+	check_split_quoted("echo \"a\\\\\\\\b\"", (const char *[]){ "echo", "a\\\\b", NULL });
+	check_split_quoted("echo \"a\\\\\\\\\\\"b\"", (const char *[]){ "echo", "a\\\\\"b", NULL });
+	check_split_quoted("echo \"open x", (const char *[]){ "echo", "\"open x", NULL });
+}
+
 int main(int argc, char *argv[])
 {
 	test_lxc_string_replace();
 	test_lxc_string_in_array();
+	test_lxc_string_split_quoted();
 	test_lxc_path_simplify();
 	test_detect_ramfs_rootfs();
 	test_lxc_safe_uint();
